@@ -74,3 +74,44 @@ test('formatMarkdownReport renders summary table and privacy warning', () => {
   assert.match(md, /200,000/);
   assert.match(md, /Privacy Notice/);
 });
+
+test('EsploraClient.fetchTransactionOutputs detects P2PK outputs from tx vout offline', async () => {
+  const mockFetch = async (): Promise<Response> =>
+    new Response(
+      JSON.stringify({
+        txid: '4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b',
+        vout: [
+          {
+            scriptpubkey: '4104678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef38c4f35504e51ec112de5c384df7ba0b8d578a4c702b6bf11d5fac',
+            scriptpubkey_type: 'p2pk',
+            value: 5_000_000_000,
+          },
+          {
+            scriptpubkey: '6a04deadbeef',
+            scriptpubkey_type: 'op_return',
+            value: 0,
+          },
+        ],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+
+  const client = new EsploraClient({
+    apiUrl: 'http://127.0.0.1:3000/api',
+    fetchFn: mockFetch,
+  });
+
+  const outputs = await client.fetchTransactionOutputs(
+    '4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b'
+  );
+  assert.equal(outputs.length, 2);
+
+  const p2pkAudit = auditAddress(outputs[0]);
+  assert.equal(p2pkAudit.scriptType, 'P2PK');
+  assert.equal(p2pkAudit.riskLevel, 'CRITICAL');
+  assert.equal(p2pkAudit.publicKeyExposed, true);
+
+  const opReturnAudit = auditAddress(outputs[1]);
+  assert.equal(opReturnAudit.scriptType, 'OP_RETURN');
+  assert.equal(opReturnAudit.riskLevel, 'INFO');
+});

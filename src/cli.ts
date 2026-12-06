@@ -14,10 +14,12 @@ Audit Bitcoin public addresses for post-quantum (Shor's algorithm) public key ex
 
 Usage:
   btc-quantum-audit --address <addr> [--address <addr2> ...] [options]
+  btc-quantum-audit --tx <txid> [options]
   btc-quantum-audit --file <addresses.txt> [options]
 
 Options:
   --address, -a <addr>   Bitcoin public address (repeatable or comma-separated)
+  --tx <txid>            Audit all outputs (vout) of a transaction (catches raw P2PK/P2MS)
   --file, -f <path>      File containing one Bitcoin address per line (# comments ignored)
   --api-url <url>        Esplora/Mempool REST API base URL (default: https://mempool.space/api)
   --format <fmt>         Output format: md | json (default: md)
@@ -28,6 +30,7 @@ Options:
 
 interface CliArgs {
   addresses: string[];
+  txids: string[];
   file?: string;
   apiUrl?: string;
   format: 'md' | 'json';
@@ -36,7 +39,7 @@ interface CliArgs {
 }
 
 function parseArgs(argv: string[]): CliArgs {
-  const args: CliArgs = { addresses: [], format: 'md', help: false };
+  const args: CliArgs = { addresses: [], txids: [], format: 'md', help: false };
 
   for (let i = 0; i < argv.length; i++) {
     const token = argv[i];
@@ -48,6 +51,13 @@ function parseArgs(argv: string[]): CliArgs {
       for (const part of val.split(',')) {
         const trimmed = part.trim();
         if (trimmed) args.addresses.push(trimmed);
+      }
+    } else if (token === '--tx') {
+      const val = argv[++i];
+      if (!val) throw new Error('Missing value for --tx');
+      for (const part of val.split(',')) {
+        const trimmed = part.trim();
+        if (trimmed) args.txids.push(trimmed);
       }
     } else if (token === '--file' || token === '-f') {
       args.file = argv[++i];
@@ -91,7 +101,8 @@ async function main(): Promise<void> {
   }
 
   const uniqueTargets = [...new Set(targets)];
-  if (uniqueTargets.length === 0) {
+  const uniqueTxids = [...new Set(parsed.txids)];
+  if (uniqueTargets.length === 0 && uniqueTxids.length === 0) {
     printHelp();
     process.exitCode = 1;
     return;
@@ -107,6 +118,12 @@ async function main(): Promise<void> {
   for (const addr of uniqueTargets) {
     const stats = await client.fetchAddressStats(addr);
     results.push(auditAddress(stats));
+  }
+  for (const txid of uniqueTxids) {
+    const outputs = await client.fetchTransactionOutputs(txid);
+    for (const out of outputs) {
+      results.push(auditAddress(out));
+    }
   }
 
   const report = buildAuditReport(results, client.apiUrl, VERSION, privacyWarning);

@@ -18,6 +18,16 @@ export interface EsploraAddressResponse {
   };
 }
 
+export interface EsploraTxResponse {
+  txid: string;
+  vout: Array<{
+    scriptpubkey: string;
+    scriptpubkey_type: string;
+    scriptpubkey_address?: string;
+    value: number;
+  }>;
+}
+
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
 export interface EsploraClientOptions {
@@ -87,6 +97,21 @@ export class EsploraClient {
       spentTxoCount,
       balanceSats: Math.max(0, fundedSum - spentSum),
     };
+  }
+
+  async fetchTransactionOutputs(txid: string): Promise<AddressAuditInput[]> {
+    const cleanTxid = txid.trim();
+    const url = `${this.apiUrl}/tx/${encodeURIComponent(cleanTxid)}`;
+    const data = await this.fetchJsonWithRetry<EsploraTxResponse>(url);
+
+    return data.vout.map((out, index) => ({
+      target: `${cleanTxid.slice(0, 12)}...#${index}`,
+      address: out.scriptpubkey_address,
+      scriptPubKeyHex: out.scriptpubkey,
+      fundedTxoCount: 1,
+      spentTxoCount: 0,
+      balanceSats: out.value,
+    }));
   }
 
   private async fetchJsonWithRetry<T>(url: string): Promise<T> {
