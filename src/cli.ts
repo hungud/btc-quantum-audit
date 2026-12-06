@@ -1,0 +1,127 @@
+#!/usr/bin/env node
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { auditAddress, buildAuditReport } from './analyzer.js';
+import { EsploraClient } from './esplora.js';
+import { formatJsonReport, formatMarkdownReport } from './report.js';
+import type { AuditResult } from './types.js';
+
+const VERSION = '0.1.0';
+
+function printHelp(): void {
+  console.log(`btc-quantum-audit v${VERSION}
+Audit Bitcoin public addresses for post-quantum (Shor's algorithm) public key exposure.
+
+Usage:
+  btc-quantum-audit --address <addr> [--address <addr2> ...] [options]
+  btc-quantum-audit --file <addresses.txt> [options]
+
+Options:
+  --address, -a <addr>   Bitcoin public address (repeatable or comma-separated)
+  --file, -f <path>      File containing one Bitcoin address per line (# comments ignored)
+  --api-url <url>        Esplora/Mempool REST API base URL (default: https://mempool.space/api)
+  --format <fmt>         Output format: md | json (default: md)
+  --out, -o <path>       Write output to file instead of stdout
+  --help, -h             Show this help message
+`);
+}
+
+interface CliArgs {
+  addresses: string[];
+  file?: string;
+  apiUrl?: string;
+  format: 'md' | 'json';
+  out?: string;
+  help: boolean;
+}
+
+function parseArgs(argv: string[]): CliArgs {
+  const args: CliArgs = { addresses: [], format: 'md', help: false };
+
+  for (let i = 0; i < argv.length; i++) {
+    const token = argv[i];
+    if (token === '--help' || token === '-h') {
+      args.help = true;
+    } else if (token === '--address' || token === '-a') {
+      const val = argv[++i];
+      if (!val) throw new Error('Missing value for --address');
+      for (const part of val.split(',')) {
+        const trimmed = part.trim();
+        if (trimmed) args.addresses.push(trimmed);
+      }
+    } else if (token === '--file' || token === '-f') {
+      args.file = argv[++i];
+      if (!args.file) throw new Error('Missing value for --file');
+    } else if (token === '--api-url') {
+      args.apiUrl = argv[++i];
+      if (!args.apiUrl) throw new Error('Missing value for --api-url');
+    } else if (token === '--format') {
+      const fmt = argv[++i];
+      if (fmt !== 'md' && fmt !== 'json') {
+        throw new Error(`Invalid --format "${fmt}". Expected "md" or "json".`);
+      }
+      args.format = fmt;
+    } else if (token === '--out' || token === '-o') {
+      args.out = argv[++i];
+      if (!args.out) throw new Error('Missing value for --out');
+    } else {
+      throw new Error(`Unknown argument: ${token}`);
+    }
+  }
+
+  return args;
+}
+
+async function main(): Promise<void> {
+  const parsed = parseArgs(process.argv.slice(2));
+  if (parsed.help) {
+    printHelp();
+    return;
+  }
+
+  const targets = [...parsed.addresses];
+  if (parsed.file) {
+    const raw = readFileSync(resolve(parsed.file), 'utf8');
+    for (const line of raw.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (trimmed && !trimmed.startsWith('#')) {
+        targets.push(trimmed);
+      }
+    }
+  }
+
+  const uniqueTargets = [...new Set(targets)];
+  if (uniqueTargets.length === 0) {
+    printHelp();
+    process.exitCode = 1;
+    return;
+  }
+
+  const client = new EsploraClient({ apiUrl: parsed.apiUrl });
+  const privacyWarning = client.getPrivacyWarning();
+  if (privacyWarning) {
+    console.error(`[PRIVACY WARNING] ${privacyWarning}\n`);
+  }
+
+  const results: AuditResult[] = [];
+  for (const addr of uniqueTargets) {
+    const stats = await client.fetchAddressStats(addr);
+    results.push(auditAddress(stats));
+  }
+
+  const report = buildAuditReport(results, client.apiUrl, VERSION, privacyWarning);
+  const output =
+    parsed.format === 'json' ? formatJsonReport(report) : formatMarkdownReport(report);
+
+  if (parsed.out) {
+    writeFileSync(resolve(parsed.out), output, 'utf8');
+    console.error(`Report written to ${resolve(parsed.out)}`);
+  } else {
+    console.log(output);
+  }
+}
+
+main().catch((err) => {
+  console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
+  process.exitCode = 1;
+});
