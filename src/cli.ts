@@ -3,26 +3,30 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { auditAddress, buildAuditReport } from './analyzer.js';
 import { EsploraClient } from './esplora.js';
-import { formatJsonReport, formatMarkdownReport } from './report.js';
+import { formatHtmlReport, formatJsonReport, formatMarkdownReport } from './report.js';
+import { scanXpub } from './xpub.js';
 import type { AuditResult } from './types.js';
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 
 function printHelp(): void {
   console.log(`btc-quantum-audit v${VERSION}
-Audit Bitcoin public addresses for post-quantum (Shor's algorithm) public key exposure.
+Audit Bitcoin public addresses, extended public keys, and transactions for post-quantum (Shor's algorithm) exposure.
 
 Usage:
   btc-quantum-audit --address <addr> [--address <addr2> ...] [options]
+  btc-quantum-audit --xpub <xpub|ypub|zpub> [--gap-limit 20] [options]
   btc-quantum-audit --tx <txid> [options]
   btc-quantum-audit --file <addresses.txt> [options]
 
 Options:
   --address, -a <addr>   Bitcoin public address (repeatable or comma-separated)
+  --xpub <key>           Extended public key (xpub/ypub/zpub/tpub/vpub; derives locally)
+  --gap-limit <n>        Gap limit per chain (0/* and 1/*) for --xpub (default: 20)
   --tx <txid>            Audit all outputs (vout) of a transaction (catches raw P2PK/P2MS)
   --file, -f <path>      File containing one Bitcoin address per line (# comments ignored)
   --api-url <url>        Esplora/Mempool REST API base URL (default: https://mempool.space/api)
-  --format <fmt>         Output format: md | json (default: md)
+  --format <fmt>         Output format: md | json | html (default: md)
   --out, -o <path>       Write output to file instead of stdout
   --help, -h             Show this help message
 `);
@@ -30,16 +34,25 @@ Options:
 
 interface CliArgs {
   addresses: string[];
+  xpubs: string[];
   txids: string[];
+  gapLimit: number;
   file?: string;
   apiUrl?: string;
-  format: 'md' | 'json';
+  format: 'md' | 'json' | 'html';
   out?: string;
   help: boolean;
 }
 
 function parseArgs(argv: string[]): CliArgs {
-  const args: CliArgs = { addresses: [], txids: [], format: 'md', help: false };
+  const args: CliArgs = {
+    addresses: [],
+    xpubs: [],
+    txids: [],
+    gapLimit: 20,
+    format: 'md',
+    help: false,
+  };
 
   for (let i = 0; i < argv.length; i++) {
     const token = argv[i];
@@ -52,6 +65,16 @@ function parseArgs(argv: string[]): CliArgs {
         const trimmed = part.trim();
         if (trimmed) args.addresses.push(trimmed);
       }
+    } else if (token === '--xpub') {
+      const val = argv[++i];
+      if (!val) throw new Error('Missing value for --xpub');
+      args.xpubs.push(val.trim());
+    } else if (token === '--gap-limit') {
+      const val = Number(argv[++i]);
+      if (!Number.isInteger(val) || val < 1) {
+        throw new Error('Invalid --gap-limit; expected a positive integer');
+      }
+      args.gapLimit = val;
     } else if (token === '--tx') {
       const val = argv[++i];
       if (!val) throw new Error('Missing value for --tx');
@@ -67,8 +90,8 @@ function parseArgs(argv: string[]): CliArgs {
       if (!args.apiUrl) throw new Error('Missing value for --api-url');
     } else if (token === '--format') {
       const fmt = argv[++i];
-      if (fmt !== 'md' && fmt !== 'json') {
-        throw new Error(`Invalid --format "${fmt}". Expected "md" or "json".`);
+      if (fmt !== 'md' && fmt !== 'json' && fmt !== 'html') {
+        throw new Error(`Invalid --format "${fmt}". Expected "md", "json", or "html".`);
       }
       args.format = fmt;
     } else if (token === '--out' || token === '-o') {
@@ -101,8 +124,9 @@ async function main(): Promise<void> {
   }
 
   const uniqueTargets = [...new Set(targets)];
+  const uniqueXpubs = [...new Set(parsed.xpubs)];
   const uniqueTxids = [...new Set(parsed.txids)];
-  if (uniqueTargets.length === 0 && uniqueTxids.length === 0) {
+  if (uniqueTargets.length === 0 && uniqueXpubs.length === 0 && uniqueTxids.length === 0) {
     printHelp();
     process.exitCode = 1;
     return;
@@ -119,6 +143,12 @@ async function main(): Promise<void> {
     const stats = await client.fetchAddressStats(addr);
     results.push(auditAddress(stats));
   }
+  for (const xpub of uniqueXpubs) {
+    const usedAddresses = await scanXpub(xpub, client, parsed.gapLimit);
+    for (const entry of usedAddresses) {
+      results.push(auditAddress(entry));
+    }
+  }
   for (const txid of uniqueTxids) {
     const outputs = await client.fetchTransactionOutputs(txid);
     for (const out of outputs) {
@@ -128,7 +158,11 @@ async function main(): Promise<void> {
 
   const report = buildAuditReport(results, client.apiUrl, VERSION, privacyWarning);
   const output =
-    parsed.format === 'json' ? formatJsonReport(report) : formatMarkdownReport(report);
+    parsed.format === 'json'
+      ? formatJsonReport(report)
+      : parsed.format === 'html'
+        ? formatHtmlReport(report)
+        : formatMarkdownReport(report);
 
   if (parsed.out) {
     writeFileSync(resolve(parsed.out), output, 'utf8');
