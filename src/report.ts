@@ -112,7 +112,7 @@ export function formatHtmlReport(report: AuditReport): string {
     : '';
 
   const exposedBtc = (report.summary.exposedBalanceSats / 1e8).toLocaleString('en-US', {
-    maximumFractionDigits: 4,
+    maximumFractionDigits: 8,
   });
 
   return `<!DOCTYPE html>
@@ -123,34 +123,37 @@ export function formatHtmlReport(report: AuditReport): string {
   <title>Bitcoin Quantum Readiness Audit Report</title>
   <style>
     * { box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 32px; }
-    .container { max-width: 1240px; margin: 0 auto; }
-    h1 { margin: 0 0 8px; color: #f8fafc; }
-    .meta { color: #94a3b8; font-size: 14px; margin-bottom: 24px; }
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 24px; }
-    .kpi { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; min-width: 0; overflow: hidden; }
-    .kpi-label { font-size: 12px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em; }
-    .kpi-val { font-size: clamp(20px, 2vw, 26px); font-weight: 700; margin-top: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    body { font-family: "Open Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0b1120; color: #e2e8f0; margin: 0; padding: 24px 32px; }
+    .container { max-width: 1600px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; color: #f8fafc; font-size: 24px; }
+    .meta { color: #94a3b8; font-size: 13px; margin-bottom: 20px; }
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)) minmax(280px, 2fr); gap: 16px; margin-bottom: 20px; }
+    @media (max-width: 1024px) { .kpis { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); } }
+    .kpi { background: #162032; border: 1px solid #2a3950; border-top: 3px solid #334155; border-radius: 6px; padding: 16px 18px; min-width: 0; }
+    .kpi.kpi-crit { border-top-color: #ef4444; } .kpi.kpi-high { border-top-color: #f97316; } .kpi.kpi-low { border-top-color: #22c55e; } .kpi.kpi-info { border-top-color: #38bdf8; }
+    .kpi-label { font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+    .kpi-val { font-size: 24px; font-weight: 700; margin-top: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .kpi-sub { font-size: 12px; color: #94a3b8; margin-top: 4px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
     .c-crit { color: #f87171; } .c-high { color: #fb923c; } .c-low { color: #4ade80; } .c-info { color: #38bdf8; }
-    .privacy-banner { background: #451a03; border: 1px solid #d97706; color: #fde68a; padding: 12px 16px; border-radius: 8px; margin-bottom: 24px; font-size: 14px; }
-    table { width: 100%; border-collapse: collapse; background: #18181b; border-radius: 10px; overflow: hidden; margin-bottom: 32px; }
-    th, td { padding: 12px 14px; border-bottom: 1px solid #27272a; text-align: left; font-size: 14px; }
-    th { background: #1e293b; color: #cbd5e1; font-weight: 600; }
+    .privacy-banner { background: #451a03; border: 1px solid #d97706; color: #fde68a; padding: 12px 16px; border-radius: 6px; margin-bottom: 20px; font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; background: #111827; border: 1px solid #2a3950; border-radius: 6px; overflow: hidden; margin-bottom: 28px; }
+    th, td { padding: 12px 14px; border-bottom: 1px solid #1f2937; text-align: left; font-size: 14px; }
+    th { background: #162032; color: #cbd5e1; font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: 0.03em; }
     .num { text-align: right; }
     .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; word-break: break-all; }
     .target-link { color: #38bdf8; text-decoration: none; }
     .target-link:hover { text-decoration: underline; }
-    .badge { padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 12px; }
+    .badge { padding: 3px 8px; border-radius: 4px; font-weight: 700; font-size: 11px; letter-spacing: 0.03em; }
     .badge-critical { background: #7f1d1d; color: #fecaca; }
     .badge-high { background: #7c2d12; color: #fed7aa; }
     .badge-low { background: #14532d; color: #bbf7d0; }
     .badge-info { background: #0c4a6e; color: #bae6fd; }
     .exposed-yes { color: #f87171; font-weight: 700; }
     .exposed-no { color: #4ade80; font-weight: 700; }
-    .rec-card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 14px 16px; margin-bottom: 12px; }
-    .rec-card h4 { margin: 0 0 8px; color: #f8fafc; }
-    .rec-card p { margin: 4px 0; font-size: 14px; color: #cbd5e1; }
+    .rec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 14px; }
+    .rec-card { background: #162032; border: 1px solid #2a3950; border-radius: 6px; padding: 14px 16px; }
+    .rec-card h4 { margin: 0 0 8px; color: #f8fafc; font-size: 14px; }
+    .rec-card p { margin: 4px 0; font-size: 13px; color: #cbd5e1; line-height: 1.5; }
   </style>
 </head>
 <body>
@@ -158,11 +161,11 @@ export function formatHtmlReport(report: AuditReport): string {
     <h1>Bitcoin Quantum Readiness Audit Report</h1>
     <div class="meta">Tool: <code>${escapeHtml(report.tool)}</code> v${escapeHtml(report.version)} | Endpoint: <code>${escapeHtml(report.apiUrl)}</code> | Generated: ${escapeHtml(report.generatedAt)}</div>
     <div class="kpis">
-      <div class="kpi"><div class="kpi-label">Total Scanned</div><div class="kpi-val c-info">${report.summary.totalScanned}</div></div>
-      <div class="kpi"><div class="kpi-label">Critical Risk</div><div class="kpi-val c-crit">${report.summary.criticalCount}</div></div>
-      <div class="kpi"><div class="kpi-label">High Risk</div><div class="kpi-val c-high">${report.summary.highCount}</div></div>
-      <div class="kpi"><div class="kpi-label">Low Risk</div><div class="kpi-val c-low">${report.summary.lowCount}</div></div>
-      <div class="kpi"><div class="kpi-label">Exposed Balance (BTC)</div><div class="kpi-val c-crit" title="${report.summary.exposedBalanceSats.toLocaleString('en-US')} sats">${exposedBtc} BTC</div><div class="kpi-sub">${report.summary.exposedBalanceSats.toLocaleString('en-US')} sats</div></div>
+      <div class="kpi kpi-info"><div class="kpi-label">Total Scanned</div><div class="kpi-val c-info">${report.summary.totalScanned}</div></div>
+      <div class="kpi kpi-crit"><div class="kpi-label">Critical Risk</div><div class="kpi-val c-crit">${report.summary.criticalCount}</div></div>
+      <div class="kpi kpi-high"><div class="kpi-label">High Risk</div><div class="kpi-val c-high">${report.summary.highCount}</div></div>
+      <div class="kpi kpi-low"><div class="kpi-label">Low Risk</div><div class="kpi-val c-low">${report.summary.lowCount}</div></div>
+      <div class="kpi kpi-crit"><div class="kpi-label">Exposed Balance (BTC)</div><div class="kpi-val c-crit">${exposedBtc} BTC</div><div class="kpi-sub">${report.summary.exposedBalanceSats.toLocaleString('en-US')} sats</div></div>
     </div>
     ${privacyBanner}
     <table>
@@ -174,7 +177,7 @@ export function formatHtmlReport(report: AuditReport): string {
       </tbody>
     </table>
     <h2>Recommendations</h2>
-    ${recommendations}
+    <div class="rec-grid">${recommendations}</div>
   </div>
 </body>
 </html>`;
