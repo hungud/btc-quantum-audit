@@ -1,5 +1,7 @@
 # btc-quantum-audit
 
+**[English](README.md) | [Tiếng Việt](README.vi.md)**
+
 A lightweight, privacy-conscious CLI and TypeScript library to audit Bitcoin addresses, extended public keys (`xpub`/`ypub`/`zpub`), and transaction outputs for post-quantum (Shor's algorithm) public key exposure on `secp256k1`.
 
 **Zero private key access:** `btc-quantum-audit` only inspects public addresses, extended public keys, and on-chain spend counts. Extended private keys (`xprv`/`yprv`/`zprv`) are explicitly rejected.
@@ -94,7 +96,7 @@ npm test
 
 ## Roadmap
 
-- **v0.3.0 (Done):** Built-in interactive local Web UI (`serve`), SmartAdmin-inspired responsive dashboard layout, clickable `mempool.space` verification links, JSON/Markdown/HTML exports.
+- **v0.3.0 (Done):** Built-in interactive local Web UI (`serve`), wide responsive dashboard layout, clickable `mempool.space` verification links, JSON/Markdown/HTML exports.
 - **v0.2.0 (Done):** Address & `scriptPubKey` classifier, `--tx` raw output scanner, local `xpub`/`ypub`/`zpub` scanner (`0/*` & `1/*` with gap limit), self-hosted `--api-url`, offline CI test suite (15/15 passing).
 - **Next:** Output Descriptors (`wpkh(...)`, `tr(...)`, `wsh(multi(...))`), native Electrum & Bitcoin Core RPC adapters, and BIP-360 (`P2MR`) migration checklists.
 
