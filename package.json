@@ -1,12 +1,20 @@
 {
   "name": "btc-quantum-audit",
-  "version": "0.1.0",
-  "description": "Audit Bitcoin addresses and UTXO scripts for post-quantum (Shor's algorithm) public key exposure.",
+  "version": "0.2.0",
+  "description": "Audit Bitcoin addresses, extended public keys (xpub/ypub/zpub), and transaction outputs for post-quantum (Shor's algorithm) public key exposure.",
   "type": "module",
   "main": "dist/src/index.js",
   "types": "dist/src/index.d.ts",
   "bin": {
     "btc-quantum-audit": "dist/src/cli.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hungud/btc-quantum-audit.git"
+  },
+  "homepage": "https://github.com/hungud/btc-quantum-audit#readme",
+  "bugs": {
+    "url": "https://github.com/hungud/btc-quantum-audit/issues"
   },
   "scripts": {
     "build": "tsc",
