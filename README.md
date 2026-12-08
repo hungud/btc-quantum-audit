@@ -27,6 +27,14 @@ npm install
 npm run build
 ```
 
+### 0. Launch Interactive Local Web UI (`v0.3.0`)
+
+Start the built-in local scanner dashboard on `http://127.0.0.1:8787` (no external web server required):
+
+```bash
+node dist/src/cli.js serve --port 8787
+```
+
 ### 1. Audit Public Addresses
 
 ```bash
@@ -86,7 +94,8 @@ npm test
 
 ## Roadmap
 
-- **v0.2.0 (Done):** Address & `scriptPubKey` classifier, `--tx` raw output scanner, local `xpub`/`ypub`/`zpub` scanner (`0/*` & `1/*` with gap limit), self-hosted `--api-url`, JSON/Markdown/HTML reports, offline CI test suite.
+- **v0.3.0 (Done):** Built-in interactive local Web UI (`serve`), SmartAdmin-inspired responsive dashboard layout, clickable `mempool.space` verification links, JSON/Markdown/HTML exports.
+- **v0.2.0 (Done):** Address & `scriptPubKey` classifier, `--tx` raw output scanner, local `xpub`/`ypub`/`zpub` scanner (`0/*` & `1/*` with gap limit), self-hosted `--api-url`, offline CI test suite (15/15 passing).
 - **Next:** Output Descriptors (`wpkh(...)`, `tr(...)`, `wsh(multi(...))`), native Electrum & Bitcoin Core RPC adapters, and BIP-360 (`P2MR`) migration checklists.
 
 ## License
