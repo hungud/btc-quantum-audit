@@ -1,6 +1,6 @@
 {
   "name": "btc-quantum-audit",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Audit Bitcoin addresses, extended public keys (xpub/ypub/zpub), and transaction outputs for post-quantum (Shor's algorithm) public key exposure.",
   "type": "module",
   "main": "dist/src/index.js",

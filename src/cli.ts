@@ -4,22 +4,26 @@ import { resolve } from 'node:path';
 import { auditAddress, buildAuditReport } from './analyzer.js';
 import { EsploraClient } from './esplora.js';
 import { formatHtmlReport, formatJsonReport, formatMarkdownReport } from './report.js';
+import { startAuditServer } from './server.js';
 import { scanXpub } from './xpub.js';
 import type { AuditResult } from './types.js';
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 
 function printHelp(): void {
   console.log(`btc-quantum-audit v${VERSION}
 Audit Bitcoin public addresses, extended public keys, and transactions for post-quantum (Shor's algorithm) exposure.
 
 Usage:
+  btc-quantum-audit serve [--port 8787] [--api-url <url>]
   btc-quantum-audit --address <addr> [--address <addr2> ...] [options]
   btc-quantum-audit --xpub <xpub|ypub|zpub> [--gap-limit 20] [options]
   btc-quantum-audit --tx <txid> [options]
   btc-quantum-audit --file <addresses.txt> [options]
 
 Options:
+  serve                  Start interactive local Web UI on 127.0.0.1
+  --port <n>             Port for local Web UI (default: 8787)
   --address, -a <addr>   Bitcoin public address (repeatable or comma-separated)
   --xpub <key>           Extended public key (xpub/ypub/zpub/tpub/vpub; derives locally)
   --gap-limit <n>        Gap limit per chain (0/* and 1/*) for --xpub (default: 20)
@@ -33,6 +37,8 @@ Options:
 }
 
 interface CliArgs {
+  serve: boolean;
+  port: number;
   addresses: string[];
   xpubs: string[];
   txids: string[];
@@ -46,6 +52,8 @@ interface CliArgs {
 
 function parseArgs(argv: string[]): CliArgs {
   const args: CliArgs = {
+    serve: false,
+    port: 8787,
     addresses: [],
     xpubs: [],
     txids: [],
@@ -56,7 +64,15 @@ function parseArgs(argv: string[]): CliArgs {
 
   for (let i = 0; i < argv.length; i++) {
     const token = argv[i];
-    if (token === '--help' || token === '-h') {
+    if (token === 'serve') {
+      args.serve = true;
+    } else if (token === '--port') {
+      const val = Number(argv[++i]);
+      if (!Number.isInteger(val) || val < 1 || val > 65535) {
+        throw new Error('Invalid --port; expected 1..65535');
+      }
+      args.port = val;
+    } else if (token === '--help' || token === '-h') {
       args.help = true;
     } else if (token === '--address' || token === '-a') {
       const val = argv[++i];
@@ -109,6 +125,11 @@ async function main(): Promise<void> {
   const parsed = parseArgs(process.argv.slice(2));
   if (parsed.help) {
     printHelp();
+    return;
+  }
+
+  if (parsed.serve) {
+    startAuditServer({ port: parsed.port, apiUrl: parsed.apiUrl, version: VERSION });
     return;
   }
 
