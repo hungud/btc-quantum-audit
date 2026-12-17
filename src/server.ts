@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { auditAddress, buildAuditReport } from './analyzer.js';
+import { scanDescriptor } from './descriptor.js';
 import { EsploraClient } from './esplora.js';
 import { formatHtmlReport, formatMarkdownReport } from './report.js';
 import { scanXpub } from './xpub.js';
@@ -14,6 +15,7 @@ export interface ServeOptions {
 interface AuditRequestBody {
   addresses?: string[];
   xpubs?: string[];
+  descriptors?: string[];
   txids?: string[];
   gapLimit?: number;
   apiUrl?: string;
@@ -119,6 +121,10 @@ function renderWebUiHtml(defaultApiUrl: string, version: string): string {
             <textarea id="xpubs" placeholder="zpub... (derives 0/* and 1/* locally; xprv/zprv rejected)"></textarea>
           </div>
           <div>
+            <label for="descriptors">Output Descriptors (wpkh / wsh / tr + NUMS)</label>
+            <textarea id="descriptors" placeholder="tr(50929b74c1...,pk(xpub.../0/*))&#10;wpkh([deadbeef/84h/0h/0h]xpub.../<0;1>/*)"></textarea>
+          </div>
+          <div>
             <label for="txids">Transaction IDs (for raw P2PK / P2MS outputs)</label>
             <textarea id="txids" placeholder="4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b"></textarea>
           </div>
@@ -152,6 +158,7 @@ function renderWebUiHtml(defaultApiUrl: string, version: string): string {
   <script>
     const addrEl = document.getElementById('addresses');
     const xpubEl = document.getElementById('xpubs');
+    const descEl = document.getElementById('descriptors');
     const txidEl = document.getElementById('txids');
     const apiEl = document.getElementById('apiUrl');
     const gapEl = document.getElementById('gapLimit');
@@ -172,6 +179,7 @@ function renderWebUiHtml(defaultApiUrl: string, version: string): string {
         '3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy'
       ].join('\\n');
       xpubEl.value = '';
+      descEl.value = '';
       txidEl.value = '4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b';
     }
 
@@ -248,12 +256,14 @@ function renderWebUiHtml(defaultApiUrl: string, version: string): string {
       statusText.textContent = 'Querying blockchain data...';
       try {
         const splitLines = v => v.split(/\\r?\\n|,/).map(x => x.trim()).filter(Boolean);
+        const splitDescLines = v => v.split(/\\r?\\n/).map(x => x.trim()).filter(Boolean);
         const res = await fetch('/api/audit', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             addresses: splitLines(addrEl.value),
             xpubs: splitLines(xpubEl.value),
+            descriptors: splitDescLines(descEl.value),
             txids: splitLines(txidEl.value),
             gapLimit: Number(gapEl.value) || 20,
             apiUrl: apiEl.value.trim() || undefined,
@@ -306,11 +316,21 @@ export function startAuditServer(options: ServeOptions): void {
         const body = await readJsonBody(req);
         const addresses = [...new Set(body.addresses ?? [])];
         const xpubs = [...new Set(body.xpubs ?? [])];
+        const descriptors = [...new Set(body.descriptors ?? [])];
         const txids = [...new Set(body.txids ?? [])];
 
-        if (addresses.length === 0 && xpubs.length === 0 && txids.length === 0) {
+        if (
+          addresses.length === 0 &&
+          xpubs.length === 0 &&
+          descriptors.length === 0 &&
+          txids.length === 0
+        ) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ error: 'Provide at least one address, xpub/zpub, or txid.' }));
+          res.end(
+            JSON.stringify({
+              error: 'Provide at least one address, xpub/zpub, descriptor, or txid.',
+            })
+          );
           return;
         }
 
@@ -325,6 +345,10 @@ export function startAuditServer(options: ServeOptions): void {
         }
         for (const xpub of xpubs) {
           const used = await scanXpub(xpub, client, gapLimit);
+          for (const entry of used) results.push(auditAddress(entry));
+        }
+        for (const descriptor of descriptors) {
+          const used = await scanDescriptor(descriptor, client, gapLimit);
           for (const entry of used) results.push(auditAddress(entry));
         }
         for (const txid of txids) {

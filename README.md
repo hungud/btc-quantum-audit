@@ -51,7 +51,15 @@ Derives both receive (`0/*`) and change (`1/*`) chains locally using `@scure/bip
 node dist/src/cli.js --xpub zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs --gap-limit 20 --format html --out report.html
 ```
 
-### 3. Audit Raw Transaction Outputs (`P2PK` / `P2MS`)
+### 3. Audit Output Descriptors & Taproot NUMS Keys (`v0.4.0`)
+
+Supports `pkh()`, `wpkh()`, `sh(wpkh())`, `wsh(multi|sortedmulti())`, and `tr()` (with BIP-341 NUMS internal key detection to distinguish script-path-only `P2TR` from key-path-exposed `P2TR`):
+
+```bash
+node dist/src/cli.js --descriptor "tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,pk(xpub.../0/*))" --gap-limit 20
+```
+
+### 4. Audit Raw Transaction Outputs (`P2PK` / `P2MS`)
 
 ```bash
 node dist/src/cli.js --tx 4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b --format md
@@ -96,6 +104,7 @@ npm test
 
 ## Roadmap
 
+- **v0.4.0 (Done):** Output Descriptors (`pkh`, `wpkh`, `sh(wpkh)`, `wsh(multi|sortedmulti)`, `tr`) + automatic BIP-341 NUMS internal key detection for script-path-only Taproot.
 - **v0.3.0 (Done):** Built-in interactive local Web UI (`serve`), wide responsive dashboard layout, clickable `mempool.space` verification links, JSON/Markdown/HTML exports.
 - **v0.2.0 (Done):** Address & `scriptPubKey` classifier, `--tx` raw output scanner, local `xpub`/`ypub`/`zpub` scanner (`0/*` & `1/*` with gap limit), self-hosted `--api-url`, offline CI test suite (15/15 passing).
 - **Next:** Output Descriptors (`wpkh(...)`, `tr(...)`, `wsh(multi(...))`), native Electrum & Bitcoin Core RPC adapters, and BIP-360 (`P2MR`) migration checklists.

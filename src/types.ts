@@ -18,6 +18,7 @@ export interface AddressAuditInput {
   fundedTxoCount: number;
   spentTxoCount: number;
   balanceSats: number;
+  taprootNumsInternalKey?: boolean;
 }
 
 export interface AuditResult {
@@ -30,6 +31,7 @@ export interface AuditResult {
   balanceSats: number;
   fundedTxoCount: number;
   spentTxoCount: number;
+  taprootNumsInternalKey?: boolean;
 }
 
 export interface AuditReport {

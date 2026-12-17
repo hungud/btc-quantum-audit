@@ -51,7 +51,15 @@ Tự động suy diễn cả nhánh nhận (`0/*`) và nhánh tiền thối (`1/
 node dist/src/cli.js --xpub zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs --gap-limit 20 --format html --out report.html
 ```
 
-### 3. Quét output giao dịch thô (`P2PK` / `P2MS`)
+### 3. Kiểm tra Output Descriptors & Taproot NUMS (`v0.4.0`)
+
+Hỗ trợ `pkh()`, `wpkh()`, `sh(wpkh())`, `wsh(multi|sortedmulti())`, và `tr()` (tự động nhận diện NUMS internal key chuẩn BIP-341 để phân biệt `P2TR` chỉ dùng script-path với `P2TR` lộ key-path):
+
+```bash
+node dist/src/cli.js --descriptor "tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,pk(xpub.../0/*))" --gap-limit 20
+```
+
+### 4. Quét output giao dịch thô (`P2PK` / `P2MS`)
 
 ```bash
 node dist/src/cli.js --tx 4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b --format md
@@ -85,6 +93,7 @@ npm test
 
 ## Lộ trình phát triển
 
+- **v0.4.0 (Đã xong):** Hỗ trợ Output Descriptors (`pkh`, `wpkh`, `sh(wpkh)`, `wsh(multi|sortedmulti)`, `tr`) + tự động phát hiện BIP-341 NUMS internal key cho Taproot script-path-only.
 - **v0.3.0 (Đã xong):** Giao diện Web UI tương tác tại máy (`serve`), bố cục dashboard rộng linh hoạt, link xác minh trực tiếp sang `mempool.space`, xuất báo cáo JSON/Markdown/HTML.
 - **v0.2.0 (Đã xong):** Bộ phân loại địa chỉ & `scriptPubKey`, quét output giao dịch (`--tx`), quét ví HD (`xpub`/`ypub`/`zpub`) tại máy với gap limit, hỗ trợ `--api-url`, CI test offline (15/15 pass).
 - **Tiếp theo:** Hỗ trợ Output Descriptors (`wpkh(...)`, `tr(...)`, `wsh(multi(...))`), kết nối trực tiếp Electrum / Bitcoin Core RPC, và checklist di chuyển theo BIP-360 (`P2MR`).

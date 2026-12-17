@@ -2,22 +2,24 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { auditAddress, buildAuditReport } from './analyzer.js';
+import { scanDescriptor } from './descriptor.js';
 import { EsploraClient } from './esplora.js';
 import { formatHtmlReport, formatJsonReport, formatMarkdownReport } from './report.js';
 import { startAuditServer } from './server.js';
 import { scanXpub } from './xpub.js';
 import type { AuditResult } from './types.js';
 
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 
 function printHelp(): void {
   console.log(`btc-quantum-audit v${VERSION}
-Audit Bitcoin public addresses, extended public keys, and transactions for post-quantum (Shor's algorithm) exposure.
+Audit Bitcoin public addresses, extended public keys, output descriptors, and transactions for post-quantum (Shor's algorithm) exposure.
 
 Usage:
   btc-quantum-audit serve [--port 8787] [--api-url <url>]
   btc-quantum-audit --address <addr> [--address <addr2> ...] [options]
   btc-quantum-audit --xpub <xpub|ypub|zpub> [--gap-limit 20] [options]
+  btc-quantum-audit --descriptor "<wpkh(...)|tr(...)>" [--gap-limit 20] [options]
   btc-quantum-audit --tx <txid> [options]
   btc-quantum-audit --file <addresses.txt> [options]
 
@@ -26,7 +28,8 @@ Options:
   --port <n>             Port for local Web UI (default: 8787)
   --address, -a <addr>   Bitcoin public address (repeatable or comma-separated)
   --xpub <key>           Extended public key (xpub/ypub/zpub/tpub/vpub; derives locally)
-  --gap-limit <n>        Gap limit per chain (0/* and 1/*) for --xpub (default: 20)
+  --descriptor, -d <str> Output descriptor (pkh, wpkh, sh(wpkh), wsh(multi|sortedmulti), tr)
+  --gap-limit <n>        Gap limit per chain for --xpub / --descriptor (default: 20)
   --tx <txid>            Audit all outputs (vout) of a transaction (catches raw P2PK/P2MS)
   --file, -f <path>      File containing one Bitcoin address per line (# comments ignored)
   --api-url <url>        Esplora/Mempool REST API base URL (default: https://mempool.space/api)
@@ -41,6 +44,7 @@ interface CliArgs {
   port: number;
   addresses: string[];
   xpubs: string[];
+  descriptors: string[];
   txids: string[];
   gapLimit: number;
   file?: string;
@@ -56,6 +60,7 @@ function parseArgs(argv: string[]): CliArgs {
     port: 8787,
     addresses: [],
     xpubs: [],
+    descriptors: [],
     txids: [],
     gapLimit: 20,
     format: 'md',
@@ -85,6 +90,10 @@ function parseArgs(argv: string[]): CliArgs {
       const val = argv[++i];
       if (!val) throw new Error('Missing value for --xpub');
       args.xpubs.push(val.trim());
+    } else if (token === '--descriptor' || token === '-d') {
+      const val = argv[++i];
+      if (!val) throw new Error('Missing value for --descriptor');
+      args.descriptors.push(val.trim());
     } else if (token === '--gap-limit') {
       const val = Number(argv[++i]);
       if (!Number.isInteger(val) || val < 1) {
@@ -146,8 +155,14 @@ async function main(): Promise<void> {
 
   const uniqueTargets = [...new Set(targets)];
   const uniqueXpubs = [...new Set(parsed.xpubs)];
+  const uniqueDescriptors = [...new Set(parsed.descriptors)];
   const uniqueTxids = [...new Set(parsed.txids)];
-  if (uniqueTargets.length === 0 && uniqueXpubs.length === 0 && uniqueTxids.length === 0) {
+  if (
+    uniqueTargets.length === 0 &&
+    uniqueXpubs.length === 0 &&
+    uniqueDescriptors.length === 0 &&
+    uniqueTxids.length === 0
+  ) {
     printHelp();
     process.exitCode = 1;
     return;
@@ -166,6 +181,12 @@ async function main(): Promise<void> {
   }
   for (const xpub of uniqueXpubs) {
     const usedAddresses = await scanXpub(xpub, client, parsed.gapLimit);
+    for (const entry of usedAddresses) {
+      results.push(auditAddress(entry));
+    }
+  }
+  for (const descriptor of uniqueDescriptors) {
+    const usedAddresses = await scanDescriptor(descriptor, client, parsed.gapLimit);
     for (const entry of usedAddresses) {
       results.push(auditAddress(entry));
     }

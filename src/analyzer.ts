@@ -76,13 +76,32 @@ export function auditAddress(input: AddressAuditInput): AuditResult {
       break;
 
     case 'P2TR':
-      publicKeyExposed = true;
-      riskLevel = hasBalance ? 'HIGH' : 'LOW';
-      exposureReason =
-        'Taproot output exposes the 32-byte tweaked Schnorr public key directly in scriptPubKey (key-path spendable under BIP-341).';
-      recommendation = hasBalance
-        ? 'Monitor BIP-360 (P2MR) / post-quantum soft-fork proposals; avoid long-term cold storage in standard BIP-341 key-path P2TR unless using a provably unspendable NUMS internal key.'
-        : 'Avoid reusing this Taproot address; consider P2WPKH/P2WSH without reuse for cold storage until BIP-360/P2MR is available.';
+      if (input.taprootNumsInternalKey) {
+        if (hasSpent) {
+          publicKeyExposed = true;
+          riskLevel = hasBalance ? 'CRITICAL' : 'LOW';
+          exposureReason =
+            'Taproot script-path-only (BIP-341 NUMS internal key) with prior spend: script leaf and public key(s) were revealed in witness.';
+          recommendation = hasBalance
+            ? 'Sweep remaining funds to a fresh, never-spent address immediately.'
+            : 'Script path is already revealed on-chain. Never reuse this Taproot address.';
+        } else {
+          publicKeyExposed = false;
+          riskLevel = 'LOW';
+          exposureReason =
+            'Taproot script-path-only using BIP-341 NUMS unspendable internal key; key-path is provably disabled and script has not been revealed yet.';
+          recommendation =
+            'Safe while unspent; spend cleanly once and never reuse. Track BIP-360 (P2MR) for native key-path-free outputs.';
+        }
+      } else {
+        publicKeyExposed = true;
+        riskLevel = hasBalance ? 'HIGH' : 'LOW';
+        exposureReason =
+          'Taproot output exposes the 32-byte tweaked Schnorr public key directly in scriptPubKey (key-path spendable under BIP-341).';
+        recommendation = hasBalance
+          ? 'Monitor BIP-360 (P2MR) / post-quantum soft-fork proposals; avoid long-term cold storage in standard BIP-341 key-path P2TR unless using a provably unspendable NUMS internal key.'
+          : 'Avoid reusing this Taproot address; consider P2WPKH/P2WSH without reuse for cold storage until BIP-360/P2MR is available.';
+      }
       break;
 
     case 'P2PKH':
@@ -132,6 +151,9 @@ export function auditAddress(input: AddressAuditInput): AuditResult {
     balanceSats: input.balanceSats,
     fundedTxoCount: input.fundedTxoCount,
     spentTxoCount: input.spentTxoCount,
+    ...(input.taprootNumsInternalKey !== undefined
+      ? { taprootNumsInternalKey: input.taprootNumsInternalKey }
+      : {}),
   };
 }
 
