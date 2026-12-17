@@ -371,10 +371,11 @@ export function startAuditServer(options: ServeOptions): void {
       res.writeHead(404, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Not found' }));
     } catch (err) {
-      res.writeHead(500, { 'Content-Type': 'application/json' });
-      res.end(
-        JSON.stringify({ error: err instanceof Error ? err.message : String(err) })
-      );
+      const message = err instanceof Error ? err.message : String(err);
+      const isClientError =
+        /Refusing|Unsupported|Invalid|Missing|Failed to encode/i.test(message);
+      res.writeHead(isClientError ? 400 : 500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: message }));
     }
   });
 
